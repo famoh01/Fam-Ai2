@@ -8,8 +8,8 @@ services:
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
+    # ตั้งค่าผู้ให้บริการใน Dashboard เท่านั้น (ไม่ pin ใน blueprint
+    # เพื่อไม่ให้การ Sync ทับค่าที่ผู้ใช้เลือกไว้)
     envVars:
-      - key: AI_PROVIDER
-        value: arena
       - key: ARENA_API_KEY
         sync: false
