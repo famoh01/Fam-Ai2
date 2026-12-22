@@ -48,7 +48,8 @@ AI_PROVIDER=gemini
 GEMINI_API_KEY=AIza...
 ```
 
-- คีย์ของ provider ที่เลือกจะถูกใช้ก่อนเสมอ (สลับ provider แล้วไม่หยิบคีย์เก่าไปใช้ผิด)
+- คีย์ของ provider ที่เลือกจะถูกใช้ก่อนเสมอ (สลับ provider แล้วไม่หยิบคีย์เก่าไปใช้ผิด) และคีย์ Arena จะถูกใช้เฉพาะ provider `arena` เท่านั้น
+- ถ้าเคยสร้าง service จาก blueprint เวอร์ชันเก่า จะมี `AI_BASE_URL` / `AI_MODEL` ของ Arena ค้างอยู่ — **ไม่ต้องลบ** ระบบจะข้ามค่าเหล่านี้เองเมื่อ provider ไม่ใช่ arena
 - ถ้าต้องการกำหนดเองทั้งหมด: `AI_BASE_URL` + `AI_MODEL` + `AI_API_KEY`
 - ตรวจสถานะจริงได้ที่ `GET /api/diagnose` (ไม่เปิดเผยคีย์)
 
