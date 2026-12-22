@@ -70,10 +70,13 @@ const AUTO_MODEL = PROVIDER === 'arena' ? 'arena-auto' : DEFAULT_MODEL;
 
 const FALLBACK_MODELS = [
   {
-    id: AUTO_MODEL,
-    label: 'Ai1.0 Auto',
-    hint: 'router',
-    desc: 'เลือกโมเดลให้อัตโนมัติตามงาน (Arena Auto) — แนะนำให้เริ่มที่นี่',
+    id: DEFAULT_MODEL,
+    label: DEFAULT_MODEL === 'arena-auto' ? 'Ai1.0 Auto' : DEFAULT_MODEL,
+    hint: PRESET.label,
+    desc:
+      DEFAULT_MODEL === 'arena-auto'
+        ? 'เลือกโมเดลให้อัตโนมัติตามงาน (Arena Auto) — แนะนำให้เริ่มที่นี่'
+        : `โมเดลตั้งต้นของ ${PRESET.label}`,
   },
 ];
 
@@ -465,6 +468,8 @@ app.get('/api/config', async (req, res) => {
   const list = await fetchModels(false);
   res.json({
     name: 'Ai1.0',
+    provider: PROVIDER,
+    providerLabel: PRESET.label,
     models: list,
     model: DEFAULT_MODEL,
     keyConfigured: Boolean(API_KEY),
