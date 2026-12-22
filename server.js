@@ -39,28 +39,57 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const API_KEY = process.env.ARENA_API_KEY || process.env.AI_API_KEY || '';
 const BASE_URL = (process.env.AI_BASE_URL || 'https://api.arena.ai/v1').replace(/\/+$/, '');
-const DEFAULT_MODEL = process.env.AI_MODEL || 'arena-agent';
+const DEFAULT_MODEL = process.env.AI_MODEL || 'arena-auto';
+const AUTO_MODEL = 'arena-auto';
 
-const MODELS = [
+const FALLBACK_MODELS = [
   {
-    id: DEFAULT_MODEL,
-    label: 'Ai1.0 Agent',
-    hint: 'Reasoning + tools',
-    desc: 'เอเจนต์หลักของ Ai1.0 วางแผน ใช้เครื่องมือ และลงมือทำจนจบงาน',
-  },
-  {
-    id: 'arena-fast',
-    label: 'Ai1.0 Fast',
-    hint: 'Low latency',
-    desc: 'ตอบเร็วสำหรับงานเบา สรุป อธิบาย และร่างข้อความ',
-  },
-  {
-    id: 'arena-reason',
-    label: 'Ai1.0 Reason',
-    hint: 'Deep think',
-    desc: 'ใช้เวลาคิดนานขึ้น เหมาะกับโจทย์คณิต ตรรกะ และการวางสถาปัตยกรรม',
+    id: AUTO_MODEL,
+    label: 'Ai1.0 Auto',
+    hint: 'router',
+    desc: 'เลือกโมเดลให้อัตโนมัติตามงาน (Arena Auto) — แนะนำให้เริ่มที่นี่',
   },
 ];
+
+/* ------------------------------------------------------- model catalog -- */
+let modelCache = { at: 0, list: FALLBACK_MODELS };
+
+function prettify(id) {
+  return id
+    .replace(/^arena\//, '')
+    .replace(/[-_]/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+async function fetchModels(force) {
+  if (!force && Date.now() - modelCache.at < 10 * 60_000 && modelCache.list.length > 1) return modelCache.list;
+  if (!API_KEY) return modelCache.list;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(`${BASE_URL}/models`, {
+      headers: { Authorization: `Bearer ${API_KEY}`, 'x-api-key': API_KEY },
+      signal: ctl.signal,
+    }).finally(() => clearTimeout(timer));
+    if (!r.ok) throw new Error(`models ${r.status}`);
+    const json = await r.json();
+    const rows = Array.isArray(json.data) ? json.data : Array.isArray(json.models) ? json.models : [];
+    const list = rows
+      .map((m) => (typeof m === 'string' ? m : m.id || m.name))
+      .filter(Boolean)
+      .slice(0, 120)
+      .map((id) => ({
+        id,
+        label: id === AUTO_MODEL ? 'Ai1.0 Auto' : prettify(id),
+        hint: id === AUTO_MODEL ? 'router' : 'direct',
+        desc: id === AUTO_MODEL ? 'เลือกโมเดลอัตโนมัติตามงาน (Arena Auto)' : `โมเดลตรง: ${id}`,
+      }));
+    modelCache = { at: Date.now(), list: list.length ? list : FALLBACK_MODELS };
+  } catch (err) {
+    log('model catalog failed:', err.message);
+  }
+  return modelCache.list;
+}
 
 /* -------------------------------------------------------------- helpers -- */
 const now = () => Date.now();
@@ -151,9 +180,10 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.get('/api/models', (req, res) => {
+app.get('/api/models', async (req, res) => {
+  const list = await fetchModels(false);
   res.json({
-    models: MODELS.map((m) => ({ ...m, available: Boolean(API_KEY) })),
+    models: list.map((m) => ({ ...m, available: Boolean(API_KEY) })),
     keyConfigured: Boolean(API_KEY),
   });
 });
@@ -170,6 +200,7 @@ async function streamUpstream(res, { model, messages, temperature }) {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${API_KEY}`,
+      'x-api-key': API_KEY,
     },
     body: JSON.stringify({
       model: model || DEFAULT_MODEL,
@@ -265,6 +296,7 @@ app.post('/api/chat', async (req, res) => {
   plan.forEach((label, i) => setTimeout(() => sse(res, { type: 'status', label, step: i + 1, total: plan.length }), i * 260));
 
   let result = { text: '', tokens: 0, demo: true, error: null };
+  let usedModel = model;
 
   try {
     if (!API_KEY) throw new Error('missing ARENA_API_KEY');
@@ -275,11 +307,20 @@ app.post('/api/chat', async (req, res) => {
           ? 'You are Ai1.0. Reply with a concise numbered plan only. No preamble.'
           : 'You are Ai1.0, a capable agent. Answer in the language the user writes in, be concrete, and use markdown.',
     };
-    result = await streamUpstream(res, {
-      model,
-      messages: [system, ...messages.filter((m) => m.role !== 'system').map(({ role, content }) => ({ role, content }))],
-      temperature,
-    });
+    const clean = [system, ...messages.filter((m) => m.role !== 'system').map(({ role, content }) => ({ role, content }))];
+    try {
+      result = await streamUpstream(res, { model: usedModel, messages: clean, temperature });
+    } catch (err) {
+      // Unknown/invalid model id → retry once on the auto router before giving up.
+      if (API_KEY && usedModel !== AUTO_MODEL && [400, 404, 422].includes(err.status)) {
+        log(`model "${usedModel}" rejected (${err.status}) → retrying with ${AUTO_MODEL}`);
+        usedModel = AUTO_MODEL;
+        sse(res, { type: 'status', label: `สลับไปใช้ ${AUTO_MODEL}` });
+        result = await streamUpstream(res, { model: AUTO_MODEL, messages: clean, temperature });
+      } else {
+        throw err;
+      }
+    }
     result.demo = false;
   } catch (err) {
     log('upstream failed → demo mode:', err.message);
@@ -294,17 +335,76 @@ app.post('/api/chat', async (req, res) => {
       tokens: result.tokens,
       ms: now() - started,
       demo: Boolean(result.demo),
-      model,
-      error: result.error ? 'คำตอบนี้มาจากโหมดตัวอย่าง (เชื่อมต่อ API ไม่สำเร็จ)' : null,
+      model: usedModel,
+      error: result.error ? `โหมดตัวอย่าง: ${String(result.error).slice(0, 160)}` : null,
     },
   });
   if (!res.writableEnded) res.end();
 });
 
-app.get('/api/config', (req, res) => {
+/* --- one-shot upstream diagnostic (safe: never returns the key) ----------- */
+let diagCache = { at: 0, data: null };
+
+app.get('/api/diagnose', async (req, res) => {
+  if (Date.now() - diagCache.at < 60_000 && diagCache.data) {
+    return res.json({ cached: true, ...diagCache.data });
+  }
+  const out = {
+    baseUrl: BASE_URL,
+    defaultModel: DEFAULT_MODEL,
+    keyConfigured: Boolean(API_KEY),
+    node: process.version,
+    models: null,
+    chat: null,
+  };
+
+  try {
+    const t0 = now();
+    const r = await fetch(`${BASE_URL}/models`, {
+      headers: { Authorization: `Bearer ${API_KEY}`, 'x-api-key': API_KEY },
+      signal: AbortSignal.timeout(15000),
+    });
+    const body = await r.text();
+    let ids = [];
+    try {
+      const j = JSON.parse(body);
+      ids = (j.data || j.models || []).map((m) => (typeof m === 'string' ? m : m.id)).filter(Boolean);
+    } catch {
+      /* keep raw */
+    }
+    out.models = { status: r.status, ms: now() - t0, count: ids.length, ids: ids.slice(0, 25), sample: body.slice(0, 240) };
+  } catch (err) {
+    out.models = { error: err.message };
+  }
+
+  try {
+    const t0 = now();
+    const r = await fetch(`${BASE_URL}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${API_KEY}`, 'x-api-key': API_KEY },
+      body: JSON.stringify({
+        model: DEFAULT_MODEL,
+        messages: [{ role: 'user', content: 'ping' }],
+        max_tokens: 8,
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const body = await r.text();
+    out.chat = { status: r.status, ok: r.ok, ms: now() - t0, model: DEFAULT_MODEL, sample: body.slice(0, 400) };
+  } catch (err) {
+    out.chat = { error: err.message };
+  }
+
+  out.at = new Date().toISOString();
+  diagCache = { at: now(), data: out };
+  res.json(out);
+});
+
+app.get('/api/config', async (req, res) => {
+  const list = await fetchModels(false);
   res.json({
     name: 'Ai1.0',
-    models: MODELS,
+    models: list,
     model: DEFAULT_MODEL,
     keyConfigured: Boolean(API_KEY),
   });
