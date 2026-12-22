@@ -1,0 +1,28 @@
+name: Probe live deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Base URL to probe
+        required: true
+        default: https://ai1-console.onrender.com
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch health, config and asset hashes
+        run: |
+          set +e
+          B="${{ github.event.inputs.url || 'https://ai1-console.onrender.com' }}"
+          for p in /api/health /api/config /index.html /styles.css /app.js; do
+            code=$(curl -s -o /tmp/f -w '%{http_code}' --max-time 30 "$B$p")
+            size=$(wc -c < /tmp/f | tr -d ' ')
+            h=$(sha256sum /tmp/f | cut -d' ' -f1)
+            head=$(head -c 120 /tmp/f | tr '\n' ' ' | tr -d '\r')
+            echo "::notice title=${p} [${code}] ${size}b sha256=${h}::${head}"
+          done
