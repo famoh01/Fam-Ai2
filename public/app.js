@@ -843,11 +843,13 @@ async function boot() {
     const pill = $('#statusPill');
     pill.classList.toggle('offline', !state.keyConfigured);
     $('#statusText').textContent = state.keyConfigured ? 'เชื่อมต่อแล้ว' : 'โหมดตัวอย่าง';
+    renderModelList();
     renderRail();
   } catch {
     const pill = $('#statusPill');
     pill.classList.add('offline');
     $('#statusText').textContent = 'โหมดตัวอย่าง';
+    renderModelList();
   }
 }
 
