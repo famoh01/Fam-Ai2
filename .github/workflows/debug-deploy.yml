@@ -1,0 +1,23 @@
+name: debug-deploy
+on:
+  push:
+    paths:
+      - '.github/workflows/debug-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe live deployment
+        run: |
+          set +e
+          for p in /api/health /api/config /app.js /styles.css /; do
+            code=$(curl -s -o /tmp/out -w '%{http_code}' --max-time 25 "https://ai1-console.onrender.com$p")
+            size=$(wc -c < /tmp/out | tr -d ' ')
+            body=$(head -c 300 /tmp/out | tr '\n' ' ' | tr -d '\r' | sed 's/%/%25/g')
+            echo "::notice title=PROBE ${p} [${code}] ${size}b::${body}"
+          done
