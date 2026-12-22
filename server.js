@@ -310,7 +310,17 @@ app.get('/api/config', (req, res) => {
   });
 });
 
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: '1h' }));
+app.use(
+  express.static(path.join(__dirname, 'public'), {
+    extensions: ['html'],
+    etag: true,
+    lastModified: true,
+    setHeaders(res) {
+      // Always revalidate: a stale cached app.js/styles.css hides UI fixes for up to an hour.
+      res.setHeader('Cache-Control', 'no-cache');
+    },
+  })
+);
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 process.on('uncaughtException', (err) => log('uncaught:', err.message));
