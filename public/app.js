@@ -14,7 +14,7 @@ const DEFAULT_SYSTEM =
 const state = {
   sessions: [],
   activeId: null,
-  model: { id: 'arena-agent', label: 'Ai1.0 Agent' },
+  model: { id: 'arena-auto', label: 'Ai1.0 Auto' },
   models: [],
   mode: 'act',
   tools: new Set(['search']),
@@ -687,9 +687,7 @@ function renderModelList() {
   const list = state.models.length
     ? state.models
     : [
-        { id: 'arena-agent', label: 'Ai1.0 Agent', desc: 'เอเจนต์หลักสำหรับงานทั่วไป' },
-        { id: 'arena-fast', label: 'Ai1.0 Fast', desc: 'ตอบเร็วสำหรับงานเบา' },
-        { id: 'arena-reason', label: 'Ai1.0 Reason', desc: 'คิดลึกสำหรับโจทย์ยาก' },
+        { id: 'arena-auto', label: 'Ai1.0 Auto', desc: 'เลือกโมเดลอัตโนมัติตามงาน (Arena Auto)' },
       ];
   $('#modelList').innerHTML = list
     .map(
@@ -838,7 +836,11 @@ async function boot() {
     const cfg = await res.json();
     state.models = cfg.models || [];
     state.keyConfigured = Boolean(cfg.keyConfigured);
-    const current = state.models.find((m) => m.id === state.model.id);
+    let current = state.models.find((m) => m.id === state.model.id);
+    if (!current && state.models.length) {
+      current = state.models.find((m) => m.id === 'arena-auto') || state.models[0];
+      state.model = { id: current.id, label: current.label };
+    }
     if (current) state.model.label = current.label;
     const pill = $('#statusPill');
     pill.classList.toggle('offline', !state.keyConfigured);

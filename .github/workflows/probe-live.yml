@@ -19,10 +19,15 @@ jobs:
         run: |
           set +e
           B="${{ github.event.inputs.url || 'https://ai1-console.onrender.com' }}"
-          for p in /api/health /api/config /index.html /styles.css /app.js; do
+          for p in /api/health /api/diagnose /api/config /app.js; do
             code=$(curl -s -o /tmp/f -w '%{http_code}' --max-time 30 "$B$p")
             size=$(wc -c < /tmp/f | tr -d ' ')
             h=$(sha256sum /tmp/f | cut -d' ' -f1)
-            head=$(head -c 120 /tmp/f | tr '\n' ' ' | tr -d '\r')
+            case "$p" in
+              /api/diagnose) n=1200 ;;
+              /api/config) n=400 ;;
+              *) n=140 ;;
+            esac
+            head=$(head -c $n /tmp/f | tr '\n' ' ' | tr -d '\r')
             echo "::notice title=${p} [${code}] ${size}b sha256=${h}::${head}"
           done
