@@ -37,10 +37,36 @@ loadEnv(path.join(__dirname, '.env'));
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
-const API_KEY = process.env.ARENA_API_KEY || process.env.AI_API_KEY || '';
-const BASE_URL = (process.env.AI_BASE_URL || 'https://api.arena.ai/v1').replace(/\/+$/, '');
-const DEFAULT_MODEL = process.env.AI_MODEL || 'arena-auto';
-const AUTO_MODEL = 'arena-auto';
+/* Provider presets — every one of these speaks the OpenAI chat-completions API. */
+const PRESETS = {
+  arena: { label: 'Arena', baseUrl: 'https://api.arena.ai/v1', model: 'arena-auto', keyEnv: 'ARENA_API_KEY' },
+  groq: { label: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', keyEnv: 'GROQ_API_KEY' },
+  gemini: { label: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.0-flash', keyEnv: 'GEMINI_API_KEY' },
+  openrouter: { label: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free', keyEnv: 'OPENROUTER_API_KEY' },
+  openai: { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', keyEnv: 'OPENAI_API_KEY' },
+  ollama: { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', keyEnv: 'OLLAMA_API_KEY' },
+};
+
+const PROVIDER = (process.env.AI_PROVIDER || 'arena').toLowerCase();
+const PRESET = PRESETS[PROVIDER] || PRESETS.arena;
+
+// Provider-specific key wins, so switching AI_PROVIDER never reuses the old provider's key.
+const API_KEY =
+  process.env[PRESET.keyEnv] ||
+  process.env.AI_API_KEY ||
+  process.env.ARENA_API_KEY ||
+  process.env.GROQ_API_KEY ||
+  process.env.GEMINI_API_KEY ||
+  process.env.OPENROUTER_API_KEY ||
+  process.env.OPENAI_API_KEY ||
+  process.env.OLLAMA_API_KEY ||
+  '';
+const BASE_URL = (process.env.AI_BASE_URL || PRESET.baseUrl).replace(/\/+$/, '');
+// If a non-Arena provider is selected, an inherited "arena-auto" model id would be invalid.
+const RAW_MODEL = process.env.AI_MODEL || '';
+const DEFAULT_MODEL =
+  RAW_MODEL && !(PROVIDER !== 'arena' && RAW_MODEL === 'arena-auto') ? RAW_MODEL : PRESET.model;
+const AUTO_MODEL = PROVIDER === 'arena' ? 'arena-auto' : DEFAULT_MODEL;
 
 const FALLBACK_MODELS = [
   {
@@ -173,6 +199,8 @@ app.get('/api/health', (req, res) => {
     ok: true,
     name: 'Ai1.0',
     version: '1.0.0',
+    provider: PROVIDER,
+    providerLabel: PRESET.label,
     model: DEFAULT_MODEL,
     keyConfigured: Boolean(API_KEY),
     upstream: new URL(BASE_URL).host,
@@ -340,6 +368,13 @@ app.post('/api/chat', async (req, res) => {
         'ผู้ให้บริการตอบกลับ **HTTP 402 · `insufficient_credits_for_request`** — แปลว่า คีย์และ endpoint ทำงานถูกต้อง (ดึงรายการโมเดลได้ปกติ) แต่ยอดเงินใน workspace ไม่พอจ่ายค่าคำขอนี้',
         '',
         `👉 เติมเงินที่ ${link} แล้วลองส่งข้อความอีกครั้ง`,
+        '',
+        '### หรือสลับไปใช้ผู้ให้บริการฟรี (ไม่ต้องผูกบัตร)',
+        'ตั้งค่าใน Environment แล้วรีสตาร์ต:',
+        '```ini',
+        'AI_PROVIDER=gemini        # gemini | groq | openrouter | openai | ollama | arena',
+        'GEMINI_API_KEY=<คีย์ฟรีจาก aistudio.google.com/apikey>',
+        '```',
         '',
         '> ระหว่างนี้ระบบจะไม่แต่งคำตอบขึ้นมาเอง เพื่อไม่ให้เข้าใจผิดว่าเป็นคำตอบจากโมเดลจริง',
       ].join('\n');

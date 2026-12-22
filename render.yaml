@@ -9,6 +9,8 @@ services:
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
+      - key: AI_PROVIDER
+        value: arena
       - key: ARENA_API_KEY
         sync: false
       - key: AI_BASE_URL
