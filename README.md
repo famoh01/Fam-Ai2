@@ -28,6 +28,30 @@ npm start                # http://localhost:3000
 | ธีม | มืด/สว่าง สลับได้และจำค่าไว้ |
 | Responsive | ยุบไซด์บาร์/แผงขวาบนจอเล็ก |
 
+## ผู้ให้บริการที่รองรับ (OpenAI-compatible ทุกเจ้า)
+
+สลับได้ด้วย `AI_PROVIDER` — ไม่ต้องแก้โค้ด
+
+| `AI_PROVIDER` | คีย์ที่ใช้ | Base URL | โมเดลตั้งต้น | ค่าใช้จ่าย |
+| --- | --- | --- | --- | --- |
+| `arena` *(ค่าเริ่มต้น)* | `ARENA_API_KEY` | `api.arena.ai/v1` | `arena-auto` | ต้องมีเครดิต |
+| `gemini` | `GEMINI_API_KEY` | `generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.0-flash` | **ฟรี** (free tier) |
+| `groq` | `GROQ_API_KEY` | `api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | **ฟรี** (free tier) |
+| `openrouter` | `OPENROUTER_API_KEY` | `openrouter.ai/api/v1` | `…llama-3.3-70b-instruct:free` | มีโมเดลฟรี |
+| `openai` | `OPENAI_API_KEY` | `api.openai.com/v1` | `gpt-4o-mini` | จ่ายตามใช้ |
+| `ollama` | – | `127.0.0.1:11434/v1` | `llama3.2` | ฟรี (รันในเครื่อง) |
+
+ตัวอย่างสลับไปใช้ฟรี (ไม่ต้องผูกบัตร):
+
+```ini
+AI_PROVIDER=gemini
+GEMINI_API_KEY=AIza...
+```
+
+- คีย์ของ provider ที่เลือกจะถูกใช้ก่อนเสมอ (สลับ provider แล้วไม่หยิบคีย์เก่าไปใช้ผิด)
+- ถ้าต้องการกำหนดเองทั้งหมด: `AI_BASE_URL` + `AI_MODEL` + `AI_API_KEY`
+- ตรวจสถานะจริงได้ที่ `GET /api/diagnose` (ไม่เปิดเผยคีย์)
+
 ## โครงสร้าง
 
 ```
