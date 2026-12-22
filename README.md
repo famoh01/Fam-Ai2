@@ -69,6 +69,25 @@ PORT=3000
 - คีย์ที่เคยพิมพ์ในแชทควรถือว่า “รั่วไหลแล้ว” → ควรออกคีย์ใหม่ (rotate) แล้วอัปเดต `.env`
 - เมื่อ deploy จริง ควรเพิ่ม rate limit และตรวจสิทธิ์ผู้ใช้ก่อนเปิดให้คนอื่นใช้
 
+## ขึ้นออนไลน์
+
+### 1) GitHub Pages — หน้าเว็บสาธารณะ (ไม่มีความลับ)
+
+มี workflow `.github/workflows/pages.yml` คอย deploy โฟลเดอร์ `public/` ขึ้น Pages อัตโนมัติเมื่อ push เข้า `main` หรือ branch `arena/**`
+
+- เปิดใช้ครั้งแรก: Settings → Pages → Source: **GitHub Actions**
+- URL: `https://<user>.github.io/Fam-Ai2/`
+- บน Pages ไม่มี backend → หน้าเว็บจะสลับเป็น **โหมดตัวอย่าง** และสตรีมคำตอบตัวอย่างในเบราว์เซอร์ พร้อมป้ายบอกชัดเจน
+- **ห้ามใส่คีย์ในไฟล์ที่ deploy ขึ้น Pages** เพราะใครก็เปิด DevTools หรือ `curl` ดู source แล้วเห็นได้ทันที
+
+### 2) Render / Railway / VPS — ตัวเต็มที่มีคีย์
+
+repo นี้มี `render.yaml` พร้อมใช้: New → Blueprint → เลือก repo → ใส่ `ARENA_API_KEY` ในช่อง Environment (ค่า `sync: false` จะไม่ถูกเก็บลง repo) แล้ว deploy
+
+### ทำไมไม่ฝังคีย์ลงเว็บ static
+
+คีย์ที่อยู่ใน HTML/JS คือคีย์ที่ใครก็ขโมยไปใช้ได้ (บอทสแกน GitHub ทุกนาที) วิธีที่ถูกคือให้เบราว์เซอร์เรียก backend ของเรา แล้ว backend จึงแนบ `Authorization: Bearer <คีย์>` ไปหาโมเดล — ซึ่งคือ `/api/chat` ในโปรเจกต์นี้
+
 ## สคริปต์
 
 ```bash

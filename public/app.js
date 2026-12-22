@@ -412,6 +412,45 @@ function renderAll() {
   renderThread();
 }
 
+/* --------------------------------------------------------- demo mode ---- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * คำตอบตัวอย่างที่สร้างในเบราว์เซอร์ ใช้เมื่อไม่มีเซิร์ฟเวอร์ (เช่น GitHub Pages)
+ * ตั้งใจให้ติดป้าย "โหมดตัวอย่าง" ชัดเจน เพื่อไม่ให้เข้าใจผิดว่าเป็นคำตอบจากโมเดลจริง
+ */
+function localDemo(prompt) {
+  const ask = String(prompt || '').trim();
+  const short = ask.length > 80 ? ask.slice(0, 80) + '…' : ask || 'งานที่ยังไม่ได้ระบุ';
+  return [
+    `## แผนทำงาน: ${short}`,
+    '',
+    'หน้านี้รันแบบ **static** (เช่น GitHub Pages) จึงยังไม่มีเซิร์ฟเวอร์สำหรับเรียกโมเดลจริง ' +
+      'คำตอบนี้เป็นตัวอย่างการจัดรูปแบบเท่านั้น เมื่อเชื่อม backend แล้วจะถูกแทนที่ด้วยคำตอบจาก Ai1.0',
+    '',
+    '### ลำดับที่เอเจนต์จะทำ',
+    '1. แยกโจทย์เป็นงานย่อยที่ตรวจสอบผลได้',
+    '2. เลือกเครื่องมือที่ต้องใช้ — ค้นเว็บ, รันโค้ด, อ่านไฟล์',
+    '3. ลงมือทำ ตรวจผล แล้วสรุปพร้อมข้อจำกัด',
+    '',
+    '### ตัวอย่างการเรียก endpoint',
+    '```js',
+    "const res = await fetch('/api/chat', {",
+    "  method: 'POST',",
+    "  headers: { 'Content-Type': 'application/json' },",
+    "  body: JSON.stringify({ messages: [{ role: 'user', content: 'สวัสดี Ai1.0' }] }),",
+    '});',
+    'for await (const chunk of res.body) {',
+    '  /* อ่าน SSE: { type: "delta", text: ... } */',
+    '}',
+    '```',
+    '',
+    '> คีย์ API ไม่เคยอยู่ในไฟล์ฝั่งหน้าเว็บ — เก็บเป็น environment variable ของเซิร์ฟเวอร์เท่านั้น',
+    '',
+    `**พร้อมรับงาน:** “${short}”`,
+  ].join('\n');
+}
+
 /* ----------------------------------------------------------- streaming -- */
 function addStep(timeline, label, done) {
   let row = timeline.querySelector(`.step[data-k="${CSS.escape(label)}"]`);
@@ -482,6 +521,7 @@ async function run(prompt, isRetry) {
   let stats = null;
   let errorMsg = null;
   let dirty = false;
+  const t0 = Date.now();
 
   const paint = () => {
     if (!dirty) return;
@@ -554,7 +594,23 @@ async function run(prompt, isRetry) {
     if (err.name === 'AbortError') {
       errorMsg = null;
     } else {
-      errorMsg = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจว่าเปิด `npm start` อยู่หรือไม่';
+      // ไม่มีเซิร์ฟเวอร์ (static hosting) → สตรีมคำตอบตัวอย่างในเบราว์เซอร์
+      errorMsg = 'โหมดตัวอย่างในเบราว์เซอร์ — ยังไม่เชื่อมต่อเซิร์ฟเวอร์/โมเดลจริง';
+      for (const step of ['ทำความเข้าใจคำขอ', 'วางโครงคำตอบ', 'เรียบเรียง']) {
+        if (controller.signal.aborted) break;
+        addStep(timeline, step);
+        await sleep(200);
+      }
+      const text = localDemo(prompt);
+      const parts = text.match(/\s*\S+/g) || [text];
+      for (let i = 0; i < parts.length; i += 3) {
+        if (controller.signal.aborted) break;
+        acc += parts.slice(i, i + 3).join('');
+        dirty = true;
+        requestAnimationFrame(paint);
+        await sleep(18);
+      }
+      stats = { demo: true, tokens: Math.round(acc.length / 4), ms: Date.now() - t0 };
     }
   }
 
@@ -791,7 +847,7 @@ async function boot() {
   } catch {
     const pill = $('#statusPill');
     pill.classList.add('offline');
-    $('#statusText').textContent = 'ออฟไลน์';
+    $('#statusText').textContent = 'โหมดตัวอย่าง';
   }
 }
 

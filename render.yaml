@@ -1,0 +1,17 @@
+# Render Blueprint — full Ai1.0 console (Node server + streaming proxy)
+# ใส่ค่าคีย์ในหน้า Dashboard ของ Render เท่านั้น (sync: false = ไม่เก็บใน repo)
+services:
+  - type: web
+    name: ai1-console
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: ARENA_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://api.arena.ai/v1
+      - key: AI_MODEL
+        value: arena-agent
