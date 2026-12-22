@@ -15,9 +15,13 @@ jobs:
       - name: Probe live deployment
         run: |
           set +e
-          for p in /api/health /api/config /app.js /styles.css /; do
-            code=$(curl -s -o /tmp/out -w '%{http_code}' --max-time 25 "https://ai1-console.onrender.com$p")
-            size=$(wc -c < /tmp/out | tr -d ' ')
-            body=$(head -c 300 /tmp/out | tr '\n' ' ' | tr -d '\r' | sed 's/%/%25/g')
-            echo "::notice title=PROBE ${p} [${code}] ${size}b::${body}"
+          B=https://ai1-console.onrender.com
+          for p in /app.js /styles.css /index.html /api/config; do
+            curl -s --max-time 25 -o /tmp/f "$B$p"
+            h=$(sha256sum /tmp/f | cut -d' ' -f1)
+            s=$(wc -c < /tmp/f | tr -d ' ')
+            echo "::notice title=${p} size=${s}::sha256=${h}"
           done
+          echo "::notice title=modelListMarkup::$(grep -c 'id=\"modelList\"' /tmp/f)"
+          curl -s --max-time 25 -o /tmp/i "$B/index.html"
+          echo "::notice title=indexMarkup::modelList=$(grep -c 'id=\"modelList\"' /tmp/i) hero=$(grep -c 'id=\"hero\"' /tmp/i) composer=$(grep -c 'id=\"composer\"' /tmp/i)"
