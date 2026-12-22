@@ -13,7 +13,3 @@ services:
         value: arena
       - key: ARENA_API_KEY
         sync: false
-      - key: AI_BASE_URL
-        value: https://api.arena.ai/v1
-      - key: AI_MODEL
-        value: arena-auto

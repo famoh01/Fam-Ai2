@@ -50,18 +50,19 @@ const PRESETS = {
 const PROVIDER = (process.env.AI_PROVIDER || 'arena').toLowerCase();
 const PRESET = PRESETS[PROVIDER] || PRESETS.arena;
 
-// Provider-specific key wins, so switching AI_PROVIDER never reuses the old provider's key.
-const API_KEY =
-  process.env[PRESET.keyEnv] ||
-  process.env.AI_API_KEY ||
-  process.env.ARENA_API_KEY ||
-  process.env.GROQ_API_KEY ||
-  process.env.GEMINI_API_KEY ||
-  process.env.OPENROUTER_API_KEY ||
-  process.env.OPENAI_API_KEY ||
-  process.env.OLLAMA_API_KEY ||
-  '';
-const BASE_URL = (process.env.AI_BASE_URL || PRESET.baseUrl).replace(/\/+$/, '');
+/**
+ * Key resolution is strictly provider-scoped: an Arena key is used ONLY by the arena
+ * provider, so leaving ARENA_API_KEY set never leaks it to Gemini/Groq/OpenAI.
+ * AI_API_KEY is the explicit escape hatch for any provider.
+ */
+const PROVIDER_KEY_ENVS = [PRESET.keyEnv, 'AI_API_KEY'];
+if (PROVIDER === 'arena') PROVIDER_KEY_ENVS.push('ARENA_API_KEY');
+const API_KEY = PROVIDER_KEY_ENVS.map((k) => process.env[k]).find((v) => v) || '';
+// A leftover Arena base URL (blueprint default) must not hijack a non-Arena provider.
+const RAW_BASE = process.env.AI_BASE_URL || '';
+const BASE_URL = (
+  RAW_BASE && !(PROVIDER !== 'arena' && /arena\.ai/i.test(RAW_BASE)) ? RAW_BASE : PRESET.baseUrl
+).replace(/\/+$/, '');
 // If a non-Arena provider is selected, an inherited "arena-auto" model id would be invalid.
 const RAW_MODEL = process.env.AI_MODEL || '';
 const DEFAULT_MODEL =
@@ -336,7 +337,7 @@ app.post('/api/chat', async (req, res) => {
   let usedModel = model;
 
   try {
-    if (!API_KEY) throw new Error('missing ARENA_API_KEY');
+    if (!API_KEY) throw new Error(`missing ${PRESET.keyEnv} (AI_PROVIDER=${PROVIDER})`);
     const system = {
       role: 'system',
       content:
@@ -417,6 +418,8 @@ app.get('/api/diagnose', async (req, res) => {
     baseUrl: BASE_URL,
     defaultModel: DEFAULT_MODEL,
     keyConfigured: Boolean(API_KEY),
+    provider: PROVIDER,
+    keyEnv: PRESET.keyEnv,
     node: process.version,
     models: null,
     chat: null,
