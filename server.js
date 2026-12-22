@@ -41,7 +41,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const PRESETS = {
   arena: { label: 'Arena', baseUrl: 'https://api.arena.ai/v1', model: 'arena-auto', keyEnv: 'ARENA_API_KEY' },
   groq: { label: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', keyEnv: 'GROQ_API_KEY' },
-  gemini: { label: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', keyEnv: 'GEMINI_API_KEY' },
+  gemini: { label: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', keyEnv: 'GEMINI_API_KEY' },
   openrouter: { label: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free', keyEnv: 'OPENROUTER_API_KEY' },
   openai: { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', keyEnv: 'OPENAI_API_KEY' },
   ollama: { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', keyEnv: 'OLLAMA_API_KEY' },
@@ -91,21 +91,39 @@ const NON_CHAT = /(tts|image|imagen|embedding|aqa|learnlm|video|veo|audio|whispe
 function pickModel(ids) {
   if (!ids.length) return DEFAULT_MODEL;
   if (ids.includes(DEFAULT_MODEL)) return DEFAULT_MODEL;
+  const version = (id) => {
+    const m = id.match(/(\d+)(?:\.(\d+))?/);
+    return m ? Number(m[1]) + Number('0.' + (m[2] || 0)) : 0;
+  };
   const prefs = [
     /^(arena-auto|arena\/auto)$/i,
     /flash-latest$/i,
-    /^gemini-[\d.]+-flash$/i,
-    /flash$/i,
-    /gpt-4o-mini|gpt-4\.1-mini/i,
-    /llama-3\.[123]/i,
-    /sonnet|haiku/i,
-    /pro$/i,
+    /pro-latest$/i,
   ];
   for (const re of prefs) {
     const hit = ids.find((id) => re.test(id));
     if (hit) return hit;
   }
+  const flashes = ids
+    .filter((id) => /flash/i.test(id) && !NON_CHAT.test(id))
+    .sort((a, b) => version(b) - version(a));
+  if (flashes.length) return flashes[0];
   return ids[0];
+}
+
+/** Ordered fallbacks to try when a model id is rejected (e.g. retired by the provider). */
+function modelCandidates(requested) {
+  const ids = modelCache.list.map((m) => m.id);
+  const out = [];
+  const push = (id) => {
+    if (id && !out.includes(id)) out.push(id);
+  };
+  push(requested);
+  push(AUTO_MODEL);
+  ids.filter((id) => /-latest$/.test(id)).forEach(push);
+  ids.filter((id) => /flash|mini|haiku/i.test(id) && !NON_CHAT.test(id)).forEach(push);
+  ids.forEach(push);
+  return out.slice(0, 5);
 }
 
 function prettify(id) {
@@ -347,6 +365,7 @@ function streamDemo(res, { messages, model }) {
 
 app.post('/api/chat', async (req, res) => {
   const { messages = [], model, temperature = 0.7, mode = 'act' } = req.body || {};
+  await fetchModels(false); // make sure the fallback chain knows real model ids
   const requested = model || activeModel;
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'messages[] is required' });
@@ -379,19 +398,24 @@ app.post('/api/chat', async (req, res) => {
           : 'You are Ai1.0, a capable agent. Answer in the language the user writes in, be concrete, and use markdown.',
     };
     const clean = [system, ...messages.filter((m) => m.role !== 'system').map(({ role, content }) => ({ role, content }))];
-    try {
-      result = await streamUpstream(res, { model: usedModel, messages: clean, temperature });
-    } catch (err) {
-      // Unknown/invalid model id → retry once on the auto router before giving up.
-      if (API_KEY && usedModel !== AUTO_MODEL && [400, 404, 422].includes(err.status)) {
-        log(`model "${usedModel}" rejected (${err.status}) → retrying with ${AUTO_MODEL}`);
-        usedModel = AUTO_MODEL;
-        sse(res, { type: 'status', label: `สลับไปใช้ ${AUTO_MODEL}` });
-        result = await streamUpstream(res, { model: AUTO_MODEL, messages: clean, temperature });
-      } else {
-        throw err;
+    const candidates = modelCandidates(usedModel);
+    let lastErr = null;
+
+    for (const [i, candidate] of candidates.entries()) {
+      try {
+        if (i > 0) sse(res, { type: 'status', label: `สลับไปใช้ ${candidate}` });
+        result = await streamUpstream(res, { model: candidate, messages: clean, temperature });
+        usedModel = candidate;
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        const modelProblem = [400, 404, 422].includes(err.status);
+        log(`model "${candidate}" failed (${err.status})${modelProblem ? ' → trying next' : ''}`);
+        if (!modelProblem || i === candidates.length - 1) throw err;
       }
     }
+    if (lastErr) throw lastErr;
     result.demo = false;
   } catch (err) {
     log('upstream failed:', err.message);
