@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ai1.0 — Agent Console</title>
+<meta name="description" content="Ai1.0 — เอเจนต์ AI ที่วางแผน ใช้เครื่องมือ และลงมือทำจนจบงาน">
+<meta name="theme-color" content="#08080b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%237c5cff'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3EA1%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z" fill="currentColor"/><circle cx="18.5" cy="17.5" r="2.2" fill="currentColor" opacity=".75"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M9.5 4.5v15" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M12 5.5l6.5 6.5L12 18.5" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7.5" y="7.5" width="9" height="9" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M8 12.5l5.8-5.8a3.2 3.2 0 014.5 4.5l-7.3 7.3a4.5 4.5 0 01-6.4-6.4l6.7-6.7" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M3.8 12h16.4M12 3.8c2.3 2.4 3.4 5.2 3.4 8.2s-1.1 5.8-3.4 8.2c-2.3-2.4-3.4-5.2-3.4-8.2S9.7 6.2 12 3.8z" stroke="currentColor" stroke-width="1.4" fill="none"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/><path d="M13.5 3.5v4h4" stroke="currentColor" stroke-width="1.5" fill="none"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5.5a3 3 0 00-5 2.2A2.8 2.8 0 004.6 12a2.8 2.8 0 002.4 4.3A3 3 0 0012 18.5m0-13a3 3 0 015 2.2A2.8 2.8 0 0119.4 12a2.8 2.8 0 01-2.4 4.3A3 3 0 0112 18.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M15 6.2V5.5A2.5 2.5 0 0012.5 3H6.5A2.5 2.5 0 004 5.5v6A2.5 2.5 0 006.5 14h.7" stroke="currentColor" stroke-width="1.5" fill="none"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 10-2.3 5.2M19 5.5V12h-6" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M7 10.5l3.6-6.2c1.4.2 2.2 1.2 2.2 2.7V10h4.4c1.4 0 2.4 1.3 2 2.7l-1.6 5.2a2.6 2.6 0 01-2.5 1.8H7M7 10.5H4.5v9.2H7z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-thumb-down" viewBox="0 0 24 24" style="transform:rotate(180deg)"><path d="M7 10.5l3.6-6.2c1.4.2 2.2 1.2 2.2 2.7V10h4.4c1.4 0 2.4 1.3 2 2.7l-1.6 5.2a2.6 2.6 0 01-2.5 1.8H7M7 10.5H4.5v9.2H7z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 019.5 4a8.5 8.5 0 1010.5 10.5z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7l4-3.5L16 7M5 14v5.5h14V14" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l.7 12h8.6L17 7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 3.5l1.2 2.2 2.5-.6 1 2.4 2.3 1.1-1 2.4 1 2.4-2.3 1.1-1 2.4-2.5-.6L12 20.5l-1.2-2.2-2.5.6-1-2.4L5 15.4l1-2.4-1-2.4 2.3-1.1 1-2.4 2.5.6z" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M8 10l4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M4.8 20c.8-3.6 3.6-5.6 7.2-5.6s6.4 2 7.2 5.6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<div class="app" id="app">
+  <!-- ───────────────── sidebar ───────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">A1</div>
+      <div class="brand-text">
+        <strong>Ai1.0</strong>
+        <span>agent console</span>
+      </div>
+      <span class="brand-ver">v1.0</span>
+    </div>
+
+    <button class="btn-new" id="newSession">
+      <svg class="ic"><use href="#i-plus"/></svg> เซสชันใหม่
+      <kbd>⌘K</kbd>
+    </button>
+
+    <label class="search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="sessionSearch" type="search" placeholder="ค้นหาเซสชัน…" autocomplete="off">
+    </label>
+
+    <div class="session-scroll">
+      <div id="sessionList" class="session-list"></div>
+      <button class="clear-all" id="clearAll">
+        <svg class="ic"><use href="#i-trash"/></svg> ล้างประวัติทั้งหมด
+      </button>
+    </div>
+
+    <div class="sidebar-foot">
+      <div class="usage">
+        <div class="usage-top"><span>โควตาวันนี้</span><b id="usageText">—</b></div>
+        <div class="usage-bar"><i id="usageBar" style="width:0%"></i></div>
+        <p>คำตอบตัวอย่างทำงานได้แม้ไม่มีคีย์ — ใส่คีย์จริงเพื่อปลดล็อกโหมดเต็ม</p>
+      </div>
+      <button class="user" id="userBtn">
+        <span class="avatar">F</span>
+        <span class="user-meta"><b>Fam</b><small>workspace ส่วนตัว</small></span>
+        <svg class="ic"><use href="#i-settings"/></svg>
+      </button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- ───────────────── main ───────────────── -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="openSidebar" aria-label="เปิดเมนู">
+        <svg class="ic"><use href="#i-panel"/></svg>
+      </button>
+      <div class="crumbs">
+        <span class="crumb-root">Ai1.0</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-now" id="crumbTitle">เซสชันใหม่</span>
+      </div>
+      <div class="topbar-right">
+        <span class="status" id="statusPill"><i></i><span id="statusText">กำลังเชื่อมต่อ…</span></span>
+        <button class="pill" id="modelPill">
+          <svg class="ic"><use href="#i-spark"/></svg>
+          <span id="modelPillText">Ai1.0 Agent</span>
+          <svg class="ic sm"><use href="#i-chevron"/></svg>
+        </button>
+        <button class="icon-btn" id="shareBtn" aria-label="แชร์"><svg class="ic"><use href="#i-share"/></svg></button>
+        <button class="icon-btn" id="themeBtn" aria-label="สลับธีม"><svg class="ic"><use href="#i-moon"/></svg></button>
+        <button class="icon-btn only-desktop" id="railBtn" aria-label="แผงบริบท"><svg class="ic"><use href="#i-panel"/></svg></button>
+      </div>
+    </header>
+
+    <div class="stage" id="stage">
+      <section class="hero" id="hero">
+        <span class="eyebrow"><i></i> Ai1.0 · agent console · v1.0</span>
+        <h1>ให้ Ai1.0 <span class="grad">ลงมือทำ</span><br>ไม่ใช่แค่ตอบคำถาม</h1>
+        <p class="hero-sub">วางแผน ใช้เครื่องมือ ตรวจงานของตัวเอง แล้วส่งมอบผลลัพธ์ที่เอาไปใช้ต่อได้จริง</p>
+        <div class="cards" id="cards">
+          <button class="card" data-prompt="สร้างหน้า landing page สำหรับธุรกิจคาเฟ่ พร้อม responsive และโหมดกลางคืน">
+            <span class="card-ic"><svg class="ic"><use href="#i-code"/></svg></span>
+            <b>สร้างเว็บให้หน่อย</b>
+            <small>landing page · responsive · dark mode</small>
+            <svg class="ic go"><use href="#i-arrow-up-right"/></svg>
+          </button>
+          <button class="card" data-prompt="ช่วยวางแผนธุรกิจคาเฟ่เล็ก ๆ ในนครปฐม งบ 300,000 บาท ให้เป็นตาราง 90 วัน">
+            <span class="card-ic"><svg class="ic"><use href="#i-brain"/></svg></span>
+            <b>วางแผนกลยุทธ์</b>
+            <small>แผน 90 วัน · งบประมาณ · KPI</small>
+            <svg class="ic go"><use href="#i-arrow-up-right"/></svg>
+          </button>
+          <button class="card" data-prompt="วิจัยคู่แข่งของแอปจองคิวร้านอาหารในไทย แล้วสรุปเป็นตารางเปรียบเทียบ">
+            <span class="card-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
+            <b>วิจัยตลาด</b>
+            <small>ค้นเว็บ · เปรียบเทียบ · สรุป</small>
+            <svg class="ic go"><use href="#i-arrow-up-right"/></svg>
+          </button>
+          <button class="card" data-prompt="วิเคราะห์ไฟล์ CSV ยอดขาย แล้วบอกแนวโน้มและสิ่งที่ควรทำต่อ">
+            <span class="card-ic"><svg class="ic"><use href="#i-file"/></svg></span>
+            <b>อ่านไฟล์และวิเคราะห์</b>
+            <small>CSV · สรุปข้อมูล · ข้อเสนอ</small>
+            <svg class="ic go"><use href="#i-arrow-up-right"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <div class="thread" id="thread" aria-live="polite"></div>
+    </div>
+
+    <div class="composer-wrap">
+      <form class="composer" id="composer">
+        <textarea id="prompt" rows="1" placeholder="สั่งงาน Ai1.0…  (Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่)" autocomplete="off"></textarea>
+        <div class="composer-row">
+          <div class="tools">
+            <button type="button" class="tool" data-tool="search"><svg class="ic"><use href="#i-globe"/></svg> ค้นเว็บ</button>
+            <button type="button" class="tool" data-tool="code"><svg class="ic"><use href="#i-code"/></svg> รันโค้ด</button>
+            <button type="button" class="tool" data-tool="memory"><svg class="ic"><use href="#i-brain"/></svg> ความจำ</button>
+            <button type="button" class="icon-btn attach" id="attachBtn" aria-label="แนบไฟล์"><svg class="ic"><use href="#i-paperclip"/></svg></button>
+          </div>
+          <div class="send-group">
+            <div class="seg" id="modeSeg" role="group" aria-label="โหมด">
+              <button type="button" data-mode="plan">Plan</button>
+              <button type="button" data-mode="act" class="on">Act</button>
+            </div>
+            <button type="submit" class="send" id="sendBtn" aria-label="ส่ง">
+              <svg class="ic" id="sendIcon"><use href="#i-send"/></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+      <p class="disclaimer">Ai1.0 อาจตอบผิดได้ · ตรวจสอบข้อมูลสำคัญก่อนนำไปใช้ <span class="sep">·</span> คีย์ API เก็บฝั่งเซิร์ฟเวอร์เท่านั้น</p>
+    </div>
+  </main>
+
+  <!-- ───────────────── right rail ───────────────── -->
+  <aside class="rail" id="rail">
+    <div class="rail-head">
+      <strong>บริบทของเซสชัน</strong>
+      <button class="icon-btn sm" id="closeRail" aria-label="ปิด"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+
+    <div class="rail-card">
+      <div class="rail-row"><span>โมเดล</span><b id="railModel">Ai1.0 Agent</b></div>
+      <div class="rail-row"><span>โหมด</span><b id="railMode">Act</b></div>
+      <div class="rail-row"><span>ข้อความ</span><b id="railCount">0</b></div>
+      <div class="rail-row"><span>โทเคน (ประมาณ)</span><b id="railTokens">0</b></div>
+      <div class="meter"><i id="tokenMeter" style="width:0%"></i></div>
+    </div>
+
+    <div class="rail-card">
+      <label class="rail-label" for="temp">ความคิดสร้างสรรค์ <b id="tempVal">0.7</b></label>
+      <input id="temp" type="range" min="0" max="1" step="0.1" value="0.7">
+      <label class="rail-label" for="systemPrompt">คำสั่งระบบ</label>
+      <textarea id="systemPrompt" rows="4" placeholder="กำหนดบุคลิกและกติกาของ Ai1.0…">คุณคือ Ai1.0 เอเจนต์ที่ลงมือทำจริง ตอบเป็นภาษาเดียวกับผู้ใช้ กระชับ ตรงประเด็น และบอกข้อจำกัดอย่างตรงไปตรงมา</textarea>
+    </div>
+
+    <div class="rail-card">
+      <div class="rail-head mini"><strong>ไฟล์แนบ</strong><button class="icon-btn sm" id="fakeAttach" aria-label="เพิ่มไฟล์"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+      <div id="fileList" class="file-list"><p class="empty">ยังไม่มีไฟล์ในเซสชันนี้</p></div>
+    </div>
+
+    <div class="rail-card shortcuts">
+      <div class="rail-head mini"><strong>คีย์ลัด</strong></div>
+      <div class="rail-row"><span>ส่งข้อความ</span><kbd>Enter</kbd></div>
+      <div class="rail-row"><span>ขึ้นบรรทัดใหม่</span><kbd>Shift ↵</kbd></div>
+      <div class="rail-row"><span>ค้นหา / คำสั่ง</span><kbd>⌘K</kbd></div>
+      <div class="rail-row"><span>หยุดคำตอบ</span><kbd>Esc</kbd></div>
+    </div>
+  </aside>
+</div>
+
+<!-- ───────────────── command palette ───────────────── -->
+<div class="overlay" id="overlay" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="คำสั่ง">
+    <div class="palette-input">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="paletteInput" placeholder="ค้นหาเซสชันหรือพิมพ์คำสั่ง…" autocomplete="off">
+      <kbd>Esc</kbd>
+    </div>
+    <div class="palette-body" id="paletteBody"></div>
+    <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> เลือก</span><span><kbd>↵</kbd> เปิด</span><span>Ai1.0 · v1.0</span></div>
+  </div>
+</div>
+
+<!-- ───────────────── model sheet ───────────────── -->
+<div class="overlay" id="modelOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="เลือกโมเดล">
+    <div class="sheet-head"><strong>เลือกโมเดล</strong><button class="icon-btn sm" id="closeModels"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <div id="modelList" class="model-list"></div>
+    <p class="sheet-note">ทุกคำขอวิ่งผ่านเซิร์ฟเวอร์ของ Ai1.0 — คีย์จะไม่ถูกส่งไปที่เบราว์เซอร์</p>
+  </div>
+</div>
+
+<input type="file" id="fileInput" multiple hidden>
+<div class="toasts" id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

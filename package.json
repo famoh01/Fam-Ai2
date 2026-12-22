@@ -1,15 +1,15 @@
 {
-  "name": "aifinder-ai-ultimate-v2.4",
-  "version": "2.4.0",
+  "name": "ai1-console",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "dev": "node server.js",
     "check": "node --check server.js && node --check public/app.js"
-  },
-  "engines": {
-    "node": "24.22.1"
   },
   "dependencies": {
     "express": "^4.21.2"
-  }
+  },
+  "description": "Ai1.0 — agent console (chat UI + streaming proxy)",
+  "main": "server.js"
 }
