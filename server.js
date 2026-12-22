@@ -41,7 +41,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const PRESETS = {
   arena: { label: 'Arena', baseUrl: 'https://api.arena.ai/v1', model: 'arena-auto', keyEnv: 'ARENA_API_KEY' },
   groq: { label: 'Groq (free tier)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', keyEnv: 'GROQ_API_KEY' },
-  gemini: { label: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.0-flash', keyEnv: 'GEMINI_API_KEY' },
+  gemini: { label: 'Google Gemini (free tier)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', keyEnv: 'GEMINI_API_KEY' },
   openrouter: { label: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free', keyEnv: 'OPENROUTER_API_KEY' },
   openai: { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', keyEnv: 'OPENAI_API_KEY' },
   ollama: { label: 'Ollama (local)', baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2', keyEnv: 'OLLAMA_API_KEY' },
@@ -83,6 +83,30 @@ const FALLBACK_MODELS = [
 
 /* ------------------------------------------------------- model catalog -- */
 let modelCache = { at: 0, list: FALLBACK_MODELS };
+let activeModel = DEFAULT_MODEL;
+
+const NON_CHAT = /(tts|image|imagen|embedding|aqa|learnlm|video|veo|audio|whisper|realtime|moderation)/i;
+
+/** Pick a usable default when the configured model id is not available on this account. */
+function pickModel(ids) {
+  if (!ids.length) return DEFAULT_MODEL;
+  if (ids.includes(DEFAULT_MODEL)) return DEFAULT_MODEL;
+  const prefs = [
+    /^(arena-auto|arena\/auto)$/i,
+    /flash-latest$/i,
+    /^gemini-[\d.]+-flash$/i,
+    /flash$/i,
+    /gpt-4o-mini|gpt-4\.1-mini/i,
+    /llama-3\.[123]/i,
+    /sonnet|haiku/i,
+    /pro$/i,
+  ];
+  for (const re of prefs) {
+    const hit = ids.find((id) => re.test(id));
+    if (hit) return hit;
+  }
+  return ids[0];
+}
 
 function prettify(id) {
   return id
@@ -104,17 +128,24 @@ async function fetchModels(force) {
     if (!r.ok) throw new Error(`models ${r.status}`);
     const json = await r.json();
     const rows = Array.isArray(json.data) ? json.data : Array.isArray(json.models) ? json.models : [];
-    const list = rows
+    // Google returns "models/gemini-…" and mixes in TTS/image models; normalise and filter.
+    const all = rows
       .map((m) => (typeof m === 'string' ? m : m.id || m.name))
       .filter(Boolean)
-      .slice(0, 120)
-      .map((id) => ({
-        id,
-        label: id === AUTO_MODEL ? 'Ai1.0 Auto' : prettify(id),
-        hint: id === AUTO_MODEL ? 'router' : 'direct',
-        desc: id === AUTO_MODEL ? 'เลือกโมเดลอัตโนมัติตามงาน (Arena Auto)' : `โมเดลตรง: ${id}`,
-      }));
-    modelCache = { at: Date.now(), list: list.length ? list : FALLBACK_MODELS };
+      .map((id) => String(id).replace(/^models\//, ''));
+    const chatable = all.filter((id) => !NON_CHAT.test(id));
+    const ids = [...new Set((chatable.length ? chatable : all).slice(0, 60))];
+
+    const list = ids.map((id) => ({
+      id,
+      label: id === AUTO_MODEL ? 'Ai1.0 Auto' : prettify(id),
+      hint: id === AUTO_MODEL ? 'router' : 'direct',
+      desc: id === AUTO_MODEL ? 'เลือกโมเดลอัตโนมัติตามงาน (Arena Auto)' : `โมเดลตรง: ${id}`,
+    }));
+    if (list.length) {
+      modelCache = { at: Date.now(), list };
+      activeModel = pickModel(ids);
+    }
   } catch (err) {
     log('model catalog failed:', err.message);
   }
@@ -205,7 +236,7 @@ app.get('/api/health', (req, res) => {
     version: '1.0.0',
     provider: PROVIDER,
     providerLabel: PRESET.label,
-    model: DEFAULT_MODEL,
+    model: activeModel,
     keyConfigured: Boolean(API_KEY),
     upstream: new URL(BASE_URL).host,
     time: new Date().toISOString(),
@@ -216,6 +247,7 @@ app.get('/api/models', async (req, res) => {
   const list = await fetchModels(false);
   res.json({
     models: list.map((m) => ({ ...m, available: Boolean(API_KEY) })),
+    model: activeModel,
     keyConfigured: Boolean(API_KEY),
   });
 });
@@ -314,7 +346,8 @@ function streamDemo(res, { messages, model }) {
 }
 
 app.post('/api/chat', async (req, res) => {
-  const { messages = [], model = DEFAULT_MODEL, temperature = 0.7, mode = 'act' } = req.body || {};
+  const { messages = [], model, temperature = 0.7, mode = 'act' } = req.body || {};
+  const requested = model || activeModel;
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'messages[] is required' });
   }
@@ -334,7 +367,7 @@ app.post('/api/chat', async (req, res) => {
   plan.forEach((label, i) => setTimeout(() => sse(res, { type: 'status', label, step: i + 1, total: plan.length }), i * 260));
 
   let result = { text: '', tokens: 0, demo: true, error: null };
-  let usedModel = model;
+  let usedModel = requested;
 
   try {
     if (!API_KEY) throw new Error(`missing ${PRESET.keyEnv} (AI_PROVIDER=${PROVIDER})`);
@@ -416,7 +449,7 @@ app.get('/api/diagnose', async (req, res) => {
   }
   const out = {
     baseUrl: BASE_URL,
-    defaultModel: DEFAULT_MODEL,
+    defaultModel: activeModel,
     keyConfigured: Boolean(API_KEY),
     provider: PROVIDER,
     keyEnv: PRESET.keyEnv,
@@ -450,14 +483,14 @@ app.get('/api/diagnose', async (req, res) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${API_KEY}`, 'x-api-key': API_KEY },
       body: JSON.stringify({
-        model: DEFAULT_MODEL,
+        model: activeModel,
         messages: [{ role: 'user', content: 'ping' }],
         max_tokens: 8,
       }),
       signal: AbortSignal.timeout(25000),
     });
     const body = await r.text();
-    out.chat = { status: r.status, ok: r.ok, ms: now() - t0, model: DEFAULT_MODEL, sample: body.slice(0, 400) };
+    out.chat = { status: r.status, ok: r.ok, ms: now() - t0, model: activeModel, sample: body.slice(0, 400) };
   } catch (err) {
     out.chat = { error: err.message };
   }
@@ -474,7 +507,7 @@ app.get('/api/config', async (req, res) => {
     provider: PROVIDER,
     providerLabel: PRESET.label,
     models: list,
-    model: DEFAULT_MODEL,
+    model: activeModel,
     keyConfigured: Boolean(API_KEY),
   });
 });

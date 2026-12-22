@@ -24,7 +24,7 @@ jobs:
             size=$(wc -c < /tmp/f | tr -d ' ')
             h=$(sha256sum /tmp/f | cut -d' ' -f1)
             case "$p" in
-              /api/diagnose) n=1200 ;;
+              /api/diagnose) n=2200 ;;
               /api/config) n=400 ;;
               *) n=140 ;;
             esac

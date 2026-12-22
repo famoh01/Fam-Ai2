@@ -838,7 +838,10 @@ async function boot() {
     state.keyConfigured = Boolean(cfg.keyConfigured);
     let current = state.models.find((m) => m.id === state.model.id);
     if (!current && state.models.length) {
-      current = state.models.find((m) => m.id === 'arena-auto') || state.models[0];
+      current =
+        state.models.find((m) => m.id === cfg.model) ||
+        state.models.find((m) => m.id === 'arena-auto') ||
+        state.models[0];
       state.model = { id: current.id, label: current.label };
     }
     if (current) state.model.label = current.label;
