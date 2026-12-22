@@ -214,6 +214,7 @@ async function streamUpstream(res, { model, messages, temperature }) {
     const detail = await upstream.text().catch(() => '');
     const err = new Error(`upstream ${upstream.status}: ${detail.slice(0, 300)}`);
     err.status = upstream.status;
+    err.body = detail;
     throw err;
   }
 
@@ -253,6 +254,11 @@ async function streamUpstream(res, { model, messages, temperature }) {
     }
   }
   return { text: full, tokens: outTokens || estimateTokens(full) };
+}
+
+function emitText(res, text, size = 90) {
+  for (let i = 0; i < text.length; i += size) sse(res, { type: 'delta', text: text.slice(i, i + size) });
+  return estimateTokens(text);
 }
 
 /* --- local streaming demo ---------------------------------------------------- */
@@ -323,10 +329,30 @@ app.post('/api/chat', async (req, res) => {
     }
     result.demo = false;
   } catch (err) {
-    log('upstream failed → demo mode:', err.message);
-    result.error = err.message;
-    const demo = await streamDemo(res, { messages, model });
-    result = { ...demo, demo: true, error: err.message };
+    log('upstream failed:', err.message);
+    const billing = err.status === 402 || /insufficient_credits|billing/i.test(err.body || err.message);
+
+    if (billing) {
+      const link = 'https://platform.arena.ai/dashboard/billing';
+      const note = [
+        '## เครดิต Arena ไม่พอสำหรับคำขอนี้',
+        '',
+        'ผู้ให้บริการตอบกลับ **HTTP 402 · `insufficient_credits_for_request`** — แปลว่า คีย์และ endpoint ทำงานถูกต้อง (ดึงรายการโมเดลได้ปกติ) แต่ยอดเงินใน workspace ไม่พอจ่ายค่าคำขอนี้',
+        '',
+        `👉 เติมเงินที่ ${link} แล้วลองส่งข้อความอีกครั้ง`,
+        '',
+        '> ระหว่างนี้ระบบจะไม่แต่งคำตอบขึ้นมาเอง เพื่อไม่ให้เข้าใจผิดว่าเป็นคำตอบจากโมเดลจริง',
+      ].join('\n');
+      result = {
+        text: note,
+        tokens: emitText(res, note),
+        demo: false,
+        error: `402 insufficient_credits_for_request — เติมเงินที่ ${link}`,
+      };
+    } else {
+      const demo = await streamDemo(res, { messages, model });
+      result = { ...demo, demo: true, error: `เชื่อมต่อโมเดลไม่สำเร็จ: ${String(err.message).slice(0, 140)}` };
+    }
   }
 
   if (!res.writableEnded && !res.destroyed) sse(res, {
@@ -336,7 +362,7 @@ app.post('/api/chat', async (req, res) => {
       ms: now() - started,
       demo: Boolean(result.demo),
       model: usedModel,
-      error: result.error ? `โหมดตัวอย่าง: ${String(result.error).slice(0, 160)}` : null,
+      error: result.error || null,
     },
   });
   if (!res.writableEnded) res.end();
